@@ -6,6 +6,7 @@ const KEY = 'ta-report-settings';
 
 const DEFAULTS = {
   opening: DEFAULT_OPENING,
+  theme: 'auto', // 'auto' = theo máy, 'light' = cam và trắng, 'dark' = cam và xanh đen; theme.js đọc mục này
   photoMode: 'sheet', // 'sheet' = ghép mọi ảnh thành một tấm, 'each' = chép từng ảnh
   sheetLink: '', // link Google Sheet lịch làm
   assistant: '', // tên của mình trong lịch

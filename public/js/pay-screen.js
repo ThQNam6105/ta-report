@@ -46,7 +46,7 @@ function compute() {
 
 const ready = () => schedule.data && settings.assistant;
 
-/* ---------- Bảng xanh: tổng tiền và chọn kỳ ---------- */
+/* ---------- Bảng đầu trang: tổng tiền và chọn kỳ ---------- */
 
 function headerView(refreshAll) {
   if (!ready()) {

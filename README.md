@@ -27,6 +27,8 @@ Nếu Zalo trên điện thoại không cho dán ảnh, dùng nút **Chia sẻ �
 
 **Tên GVNN** lấy từ ca dạy cùng ngày, cùng trường, cùng giờ. Danh xưng sửa theo cách ghi nhiều nhất trong lịch, lỗi gõ sửa theo tab danh sách GVNN; app luôn ghi rõ khi đã sửa. Lịch đổi GVNN thì báo cáo chưa xuất đổi theo, trừ khi bạn đã tự sửa tên.
 
+Màu giao diện: sáng là cam và trắng, tối là cam và xanh đen. App theo chế độ của máy; muốn cố định thì chọn trong Cài đặt.
+
 ## Tính lương
 
 Nhập đơn giá một lần trên mỗi thiết bị. Tiền một tiết = số phút × đơn giá giờ ÷ 60, mặc định 35 phút cho lớp 1–5 và 45 phút cho lớp 6–9. Trong chế độ **Tuần**, bỏ chọn tiết không dạy để tính lại. Tuần vắt qua hai tháng được tách theo ngày dạy. Mục **Nên xem lại** liệt kê những chỗ lịch ghi chưa rõ.

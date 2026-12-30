@@ -267,7 +267,7 @@ async function homeScreen() {
       boardTop('#/'),
       h('h1', null, weekday(today)),
       h('p', { class: 'board-date' }, shortDay(today)),
-      h('button', { class: 'btn chalk', type: 'button', onclick: create }, icon('plus'), 'Tạo báo cáo')),
+      h('button', { class: 'btn cta', type: 'button', onclick: create }, icon('plus'), 'Tạo báo cáo')),
     schedulePanel(reports, createFrom),
     drafts.length > 0 && h('section', { class: 'list' }, h('h2', null, 'Đang soạn'), h('ul', null, drafts.map(reportRow))),
     exported.length > 0 && h('section', { class: 'list' }, h('h2', null, 'Đã xuất'), h('ul', null, exported.map(reportRow))),
@@ -943,11 +943,25 @@ function scheduleBlock() {
     h('p', { class: 'sub' }, 'App tự lấy lịch mới mỗi khi bạn mở, và 10 phút một lần khi đang mở. Link và lịch chỉ lưu trong trình duyệt này.'));
 }
 
+function themeBlock() {
+  return live((refresh) => h('div', { class: 'choices three', role: 'group', 'aria-label': 'Màu giao diện' },
+    [['auto', 'Theo máy'], ['light', 'Sáng'], ['dark', 'Tối']].map(([theme, label]) => h('button', {
+      class: 'choice ok', type: 'button', 'aria-pressed': String(settings.theme === theme),
+      onclick: () => {
+        settings.theme = theme;
+        saveSettings();
+        applyTheme(); // từ theme.js
+        refresh();
+      },
+    }, label)))).el;
+}
+
 async function settingsScreen() {
   await flush();
   return [
     topBar('Cài đặt', '#/'),
     columns([
+      section('Màu giao diện', themeBlock()),
       section('Lịch làm', scheduleBlock()),
       section('Nội dung', h('div', { class: 'field' },
         h('label', { for: 'opening' }, 'Câu mở đầu (ngày được thêm vào sau)'),

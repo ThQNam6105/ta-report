@@ -93,16 +93,16 @@ async function drawSheet(report, loadPhoto) {
   ctx.scale(scale, scale);
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, SHEET_WIDTH, height + 1);
-  ctx.fillStyle = '#1e5b45';
+  ctx.fillStyle = '#f26200';
   ctx.fillRect(0, 0, SHEET_WIDTH, TITLE_HEIGHT);
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#ffffff';
-  ctx.font = '600 38px system-ui, sans-serif';
+  ctx.font = '700 40px system-ui, sans-serif';
   ctx.fillText(fitText(ctx, sheetTitle(report), SHEET_WIDTH - PAD * 2), PAD, TITLE_HEIGHT / 2);
 
   let y = TITLE_HEIGHT;
   for (const { cls, ratios, rowHeight } of rows) {
-    ctx.fillStyle = '#14211b';
+    ctx.fillStyle = '#1a2030';
     ctx.font = '700 36px system-ui, sans-serif';
     ctx.fillText(fitText(ctx, classLabel(cls), SHEET_WIDTH - PAD * 2), PAD, y + LABEL_HEIGHT / 2);
     y += LABEL_HEIGHT;

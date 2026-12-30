@@ -45,7 +45,7 @@ export function live(build) {
   return { get el() { return el; }, refresh };
 }
 
-/** Hàng trên cùng của bảng xanh: chuyển giữa hai phần của app. */
+/** Hàng trên cùng của bảng: chuyển giữa hai phần của app. */
 export const boardTop = (current) => h('div', { class: 'board-top' },
   h('nav', { 'aria-label': 'Phần chính' }, [['#/', 'Báo cáo'], ['#/pay', 'Tính lương']].map(([href, text]) =>
     h('a', { href, 'aria-current': href === current ? 'page' : null }, text))),
