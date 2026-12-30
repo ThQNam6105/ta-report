@@ -1,0 +1,118 @@
+// Các hàm thuần: dựng nội dung báo cáo, kiểm tra mục còn thiếu.
+// Không đụng tới DOM để chạy được cả trong trình duyệt lẫn trong test của Node.
+
+export const PHOTOS_PER_CLASS = 2;
+export const DEFAULT_OPENING = 'Dạ em gửi báo cáo ngày';
+
+const WEEKDAYS = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
+
+const pad = (n) => String(n).padStart(2, '0');
+const clean = (s) => String(s ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
+
+function parseDay(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+export function todayISO(now = new Date()) {
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+export function weekday(iso) {
+  return WEEKDAYS[parseDay(iso).getDay()];
+}
+
+export function shortDay(iso) {
+  const d = parseDay(iso);
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+
+export function hasCount(value) {
+  return Number.isInteger(value) && value >= 0;
+}
+
+export function countText(cls) {
+  if (hasCount(cls.present) && hasCount(cls.total)) return `${cls.present}/${cls.total}`;
+  if (hasCount(cls.present)) return String(cls.present);
+  return '';
+}
+
+export function equipmentText(cls) {
+  if (cls.equipment === 'ok') return 'Ổn định';
+  if (cls.equipment === 'issue') return clean(cls.equipmentNote) || 'Có vấn đề';
+  return '';
+}
+
+/** Dựng nội dung tin nhắn theo đúng mẫu đang dùng. Mục nào trống thì bỏ dòng đó. */
+export function buildMessage(report, opening = DEFAULT_OPENING) {
+  const blocks = [];
+
+  blocks.push([
+    `${clean(opening) || DEFAULT_OPENING} ${shortDay(report.date)} (${weekday(report.date)})`,
+    `Trường: ${clean(report.school)}`,
+  ].join('\n'));
+
+  if (clean(report.teacher)) blocks.push(`+ GVNN: ${clean(report.teacher)}`);
+
+  report.classes.forEach((cls, i) => {
+    const count = countText(cls);
+    const lines = [`${i + 1}/ Lớp ${clean(cls.name)}${count ? `: ${count}` : ''}`];
+    if (clean(cls.mood)) lines.push(`- Nhận xét học sinh và không khí lớp học: ${clean(cls.mood)}`);
+    if (equipmentText(cls)) lines.push(`- Thiết bị dạy học: ${equipmentText(cls)}`);
+    blocks.push(lines.join('\n'));
+  });
+
+  const remarks = String(report.teacherNote ?? '').split('\n').map(clean).filter(Boolean);
+  if (remarks.length) {
+    blocks.push(['Nhận xét GVNN:', ...remarks.map((line) => `- ${line.replace(/^-\s*/, '')}`)].join('\n'));
+  }
+
+  return blocks.join('\n\n');
+}
+
+/**
+ * Liệt kê mục còn thiếu. `hard: true` là mục bắt buộc phải có mới xuất được
+ * (không có thì tin nhắn vô nghĩa); còn lại chỉ nhắc.
+ */
+export function findMissing(report) {
+  const out = [];
+  if (!clean(report.school)) out.push({ text: 'Tên trường', hard: true });
+  if (!clean(report.teacher)) out.push({ text: 'Tên GVNN', hard: true });
+  if (!report.classes.length) out.push({ text: 'Chưa có lớp nào', hard: true });
+
+  report.classes.forEach((cls, i) => {
+    const name = clean(cls.name);
+    const label = name ? `Lớp ${name}` : `Lớp thứ ${i + 1}`;
+    const add = (text, hard = false) => out.push({ text: `${label}: ${text}`, classId: cls.id, hard });
+
+    if (!name) add('chưa có tên lớp', true);
+    const lack = PHOTOS_PER_CLASS - cls.photos.length;
+    if (lack > 0) add(`thiếu ${lack} ảnh`);
+    if (!hasCount(cls.present) || !hasCount(cls.total)) add('chưa có số học sinh');
+    else if (cls.present > cls.total) add('số có mặt lớn hơn sĩ số', true);
+    if (!clean(cls.mood)) add('chưa nhận xét không khí lớp');
+    if (!cls.equipment) add('chưa ghi thiết bị dạy học');
+    else if (cls.equipment === 'issue' && !clean(cls.equipmentNote)) add('chưa ghi rõ thiết bị bị gì');
+  });
+
+  if (!clean(report.teacherNote)) out.push({ text: 'Nhận xét GVNN' });
+  return out;
+}
+
+export function missingInClass(report, classId) {
+  return findMissing(report).filter((item) => item.classId === classId);
+}
+
+/** Bật/tắt một câu mẫu trong ô nhận xét. */
+export function togglePhrase(text, phrase, glue = ' ') {
+  const current = String(text ?? '').trim();
+  if (current.includes(phrase)) {
+    return current
+      .replace(phrase, '')
+      .split('\n')
+      .map((line) => line.replace(/ {2,}/g, ' ').trim())
+      .filter(Boolean)
+      .join('\n');
+  }
+  return current ? current + glue + phrase : phrase;
+}

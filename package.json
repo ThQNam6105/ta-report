@@ -1,0 +1,11 @@
+{
+  "name": "ta-report",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node dev-server.mjs",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=22" }
+}
