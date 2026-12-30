@@ -7,6 +7,13 @@ const KEY = 'ta-report-settings';
 const DEFAULTS = {
   opening: DEFAULT_OPENING,
   photoMode: 'sheet', // 'sheet' = ghép mọi ảnh thành một tấm, 'each' = chép từng ảnh
+  sheetLink: '', // link Google Sheet lịch làm
+  assistant: '', // tên của mình trong lịch
+  schoolNames: {}, // { [tên trường trong sheet]: tên người dùng đã sửa lại }
+  // Đơn giá là chuyện riêng nên để trống ở đây; người dùng nhập một lần trên máy của mình.
+  pay: { base: null, high: null, primary: 35, secondary: 45, highSchools: [] },
+  payMode: 'month', // 'week' hoặc 'month'
+  payFlips: [], // các tiết người dùng tự chọn lại: tính hoặc không tính
   phrases: {
     mood: [
       'Các bạn tích cực tham gia và xây dựng bài giảng cùng giáo viên.',
@@ -36,7 +43,7 @@ function load() {
   }
   const base = structuredClone(DEFAULTS);
   for (const key of Object.keys(base)) {
-    if (stored[key] !== undefined) base[key] = key === 'phrases' ? { ...base.phrases, ...stored.phrases } : stored[key];
+    if (stored[key] !== undefined) base[key] = ['phrases', 'pay'].includes(key) ? { ...base[key], ...stored[key] } : stored[key];
   }
   return base;
 }
@@ -72,6 +79,7 @@ export function remember(report) {
   const teacher = report.teacher.trim();
   const now = Date.now();
   if (teacher) settings.teachers[teacher] = now;
+  if (school && report.sheetSchool) settings.schoolNames[report.sheetSchool] = school;
   if (school) {
     const entry = (settings.schools[school] ??= { classes: {} });
     entry.usedAt = now;

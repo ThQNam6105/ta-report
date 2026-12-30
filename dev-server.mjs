@@ -29,4 +29,4 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Không tìm thấy trang');
   }
-}).listen(PORT, '127.0.0.1', () => console.log(`Báo cáo lớp học: http://localhost:${PORT}`));
+}).listen(PORT, '127.0.0.1', () => console.log(`Báo cáo và tính lương: http://localhost:${PORT}`));

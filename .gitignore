@@ -1,2 +1,5 @@
 .claude/
 node_modules/
+# Lịch thật có tên đồng nghiệp, không đưa lên kho công khai
+*.xlsx
+*.csv

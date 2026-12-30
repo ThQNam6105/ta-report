@@ -1,27 +1,31 @@
-// Lưu báo cáo và ảnh ngay trên điện thoại (IndexedDB). Không có gì rời máy cho tới khi bấm gửi.
+// Lưu báo cáo, ảnh và lịch dạy ngay trên máy (IndexedDB). Không có gì rời máy cho tới khi bấm chép hoặc chia sẻ.
 
-const DB_NAME = 'ta-report';
-const DB_VERSION = 1;
-let opening;
+const REPORTS = {
+  name: 'ta-report',
+  create: (db) => ['reports', 'photos'].forEach((store) => db.createObjectStore(store, { keyPath: 'id' })),
+};
+// Lịch để ở kho riêng: tải lại lúc nào cũng được, nên không cần động tới kho báo cáo khi thay đổi cấu trúc.
+const SCHEDULE = { name: 'ta-schedule', create: (db) => db.createObjectStore('schedule') };
 
-function open() {
-  opening ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
-      req.result.createObjectStore('reports', { keyPath: 'id' });
-      req.result.createObjectStore('photos', { keyPath: 'id' });
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => {
-      opening = undefined;
-      reject(req.error);
-    };
-  });
-  return opening;
+const opened = new Map();
+
+function open({ name, create }) {
+  if (!opened.has(name)) {
+    opened.set(name, new Promise((resolve, reject) => {
+      const req = indexedDB.open(name, 1);
+      req.onupgradeneeded = () => create(req.result);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => {
+        opened.delete(name);
+        reject(req.error);
+      };
+    }));
+  }
+  return opened.get(name);
 }
 
-async function run(stores, mode, work) {
-  const db = await open();
+async function run(stores, mode, work, base = REPORTS) {
+  const db = await open(base);
   return new Promise((resolve, reject) => {
     const tx = db.transaction(stores, mode);
     const req = work(tx);
@@ -35,6 +39,12 @@ export function newId() {
   const bytes = crypto.getRandomValues(new Uint8Array(9));
   return Array.from(bytes, (b) => b.toString(36).padStart(2, '0')).join('');
 }
+
+export const loadSchedule = () => run(['schedule'], 'readonly', (tx) => tx.objectStore('schedule').get('latest'), SCHEDULE);
+export const storeSchedule = (data) => run(['schedule'], 'readwrite', (tx) => {
+  const store = tx.objectStore('schedule');
+  return data ? store.put(data, 'latest') : store.delete('latest');
+}, SCHEDULE);
 
 export const listReports = () => run(['reports'], 'readonly', (tx) => tx.objectStore('reports').getAll());
 export const getReport = (id) => run(['reports'], 'readonly', (tx) => tx.objectStore('reports').get(id));

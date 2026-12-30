@@ -25,6 +25,7 @@ export function h(tag, props, ...children) {
   for (const [key, val] of Object.entries(rest)) {
     if (val === null || val === undefined || val === false) continue;
     if (key.startsWith('on')) el.addEventListener(key.slice(2), val);
+    else if (key === 'style') el.style.cssText = val; // CSP chặn thuộc tính style, nhưng cho gán qua JS
     else el.setAttribute(key, val === true ? '' : val);
   }
   el.append(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
@@ -41,7 +42,22 @@ export function live(build) {
     el = next;
   };
   refresh();
-  return { el, refresh };
+  return { get el() { return el; }, refresh };
+}
+
+/** Hàng trên cùng của bảng xanh: chuyển giữa hai phần của app. */
+export const boardTop = (current) => h('div', { class: 'board-top' },
+  h('nav', { 'aria-label': 'Phần chính' }, [['#/', 'Báo cáo'], ['#/pay', 'Tính lương']].map(([href, text]) =>
+    h('a', { href, 'aria-current': href === current ? 'page' : null }, text))),
+  h('a', { class: 'icon-btn', href: '#/settings', 'aria-label': 'Cài đặt' }, icon('gear')));
+
+/** ‹ Tuần 18 (28/12 – 02/01) › */
+export function stepper({ unit, label, index, last, go }) {
+  const button = (step, name, text) => h('button', {
+    class: 'icon-btn', type: 'button', 'aria-label': text, disabled: index + step < 0 || index + step > last, onclick: () => go(index + step),
+  }, icon(name));
+  return h('div', { class: 'stepper' },
+    button(-1, 'back', `${unit} trước`), h('span', { 'aria-live': 'polite' }, label), button(1, 'next', `${unit} sau`));
 }
 
 let toastTimer;

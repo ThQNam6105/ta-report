@@ -1,4 +1,4 @@
-import { h, icon, live, toast, ask } from './ui.js';
+import { ask, boardTop, h, icon, live, toast } from './ui.js';
 import * as db from './db.js';
 import { shrinkPhoto } from './photo.js';
 import {
@@ -6,11 +6,17 @@ import {
 } from './settings.js';
 import {
   PHOTOS_PER_CLASS, countText, equipmentText, findMissing, hasCount,
-  missingInClass, shortDay, todayISO, togglePhrase, weekday,
+  missingInClass, shortDay, statusText, todayISO, togglePhrase, weekday,
 } from './text.js';
 import {
   SHARE_LIMIT, canCopyImages, copyPart, downloadFile, planParts, prepareImages, shareFiles,
 } from './export.js';
+import { nameKey } from './schedule.js';
+import {
+  me, onScheduleChange, openSchedule, schedule, schoolLabel, setAssistant, setSheetLink, watchSchedule,
+} from './schedule-store.js';
+import { schedulePanel, shiftId, shiftOf, shiftsFor, updatedText } from './schedule-panel.js';
+import { filePicker, payScreen } from './pay-screen.js';
 
 const KEEP_PHOTOS_DAYS = 30;
 const app = document.getElementById('app');
@@ -210,20 +216,6 @@ function missingList(items, reportId) {
 
 /* ---------- Màn hình chính ---------- */
 
-const timeOf = (ms) => {
-  const d = new Date(ms);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-};
-
-function statusText(report) {
-  if (!report.exportedAt) {
-    const n = findMissing(report).length;
-    return n ? `Còn ${n} mục` : 'Sẵn sàng xuất';
-  }
-  if (report.editedAfterExport) return 'Đã sửa sau khi xuất';
-  return `Đã xuất ${timeOf(report.exportedAt)}`;
-}
-
 function reportRow(report) {
   const names = report.classes.map((c) => c.name.trim()).filter(Boolean).join(', ');
   return h('li', null, h('a', { class: 'report-row', href: `#/r/${report.id}` },
@@ -233,6 +225,21 @@ function reportRow(report) {
       names && h('span', { class: 'sub' }, `Lớp ${names}`)),
     h('span', { class: `status ${report.exportedAt && !report.editedAfterExport ? 'done' : ''}` }, statusText(report)),
     icon('next')));
+}
+
+/** Báo cáo điền sẵn từ một ca dạy. `sheetTeacher` để biết tên GVNN là do lịch điền hay do người dùng sửa. */
+function reportFromShift(date, shift) {
+  const school = schoolLabel(shift.school);
+  return {
+    ...blankReport(),
+    date,
+    school,
+    teacher: shift.teacher,
+    sheetSchool: shift.school,
+    sheetTeacher: shift.teacher,
+    shiftId: shiftId(date, shift),
+    classes: shift.classes.map((c) => ({ ...blankClass(), name: c.name, total: knownTotal(school, c.name) })),
+  };
 }
 
 async function homeScreen() {
@@ -248,14 +255,20 @@ async function homeScreen() {
     go(`#/r/${current.id}`);
   };
 
+  const createFrom = async (date, shift) => {
+    await flush();
+    current = reportFromShift(date, shift);
+    await persist(current);
+    go(`#/r/${current.id}`);
+  };
+
   return [
     h('header', { class: 'board' },
-      h('div', { class: 'board-top' },
-        h('span', null, 'Báo cáo lớp học'),
-        h('a', { class: 'icon-btn', href: '#/settings', 'aria-label': 'Cài đặt' }, icon('gear'))),
+      boardTop('#/'),
       h('h1', null, weekday(today)),
       h('p', { class: 'board-date' }, shortDay(today)),
       h('button', { class: 'btn chalk', type: 'button', onclick: create }, icon('plus'), 'Tạo báo cáo')),
+    schedulePanel(reports, createFrom),
     drafts.length > 0 && h('section', { class: 'list' }, h('h2', null, 'Đang soạn'), h('ul', null, drafts.map(reportRow))),
     exported.length > 0 && h('section', { class: 'list' }, h('h2', null, 'Đã xuất'), h('ul', null, exported.map(reportRow))),
     !reports.length && h('p', { class: 'empty' },
@@ -285,8 +298,44 @@ async function reportScreen(id) {
     set: (v) => {
       report.teacher = v;
       touch();
+      teacherHint.refresh();
     },
-    suggestions: () => recentTeachers().slice(0, 6),
+    suggestions: () => [...new Set([...shiftsFor(report).map((s) => s.teacher).filter(Boolean), ...recentTeachers()])].slice(0, 6),
+  });
+
+  /** Lấy tên GVNN từ ca dạy cùng ngày, cùng trường. Chỉ ghi đè tên do lịch điền, không đụng tên người dùng tự sửa. */
+  const fillTeacher = () => {
+    const name = shiftOf(report)?.teacher;
+    const untouched = !report.teacher.trim() || report.teacher === report.sheetTeacher;
+    if (name && !report.exportedAt && untouched && name !== report.teacher) {
+      report.teacher = name;
+      report.sheetTeacher = name;
+      touch();
+    }
+    teacher.sync(); // tên gợi ý cũng theo ngày và trường
+    teacherHint.refresh();
+  };
+  const teacherHint = live(() => {
+    const shift = shiftOf(report);
+    const name = shift?.teacher;
+    if (!name) return h('div');
+    if (report.teacher.trim() !== name) {
+      return h('div', { class: 'hint' }, h('span', { class: 'sub' }, `Lịch ghi ${name}.`), h('button', {
+        class: 'link', type: 'button',
+        onclick: () => {
+          report.teacher = name;
+          report.sheetTeacher = name;
+          touch();
+          teacher.sync();
+          teacherHint.refresh();
+        },
+      }, 'Dùng tên này'));
+    }
+    const fixed = nameKey(shift.teacherText) !== nameKey(name);
+    return h('p', { class: 'sub hint' }, [
+      shift.teacherFrom === 'master' ? 'Lịch tuần chưa ghi tên, lấy theo lịch tổng.' : `Theo lịch ca ${shift.start}–${shift.end}.`,
+      fixed && `Lịch ghi “${shift.teacherText}”, app đã sửa lại.`,
+    ].filter(Boolean).join(' '));
   });
 
   const school = nameField({
@@ -294,6 +343,7 @@ async function reportScreen(id) {
     get: () => report.school,
     set: (v, final) => {
       report.school = v;
+      if (final) fillTeacher();
       const usual = settings.schools[v]?.teacher;
       if (final && usual && !report.teacher.trim()) {
         report.teacher = usual;
@@ -338,6 +388,11 @@ async function reportScreen(id) {
           : h('span', { class: 'thumb-empty' }, icon('camera'))))));
   };
 
+  fillTeacher();
+  onScheduleChange((changed) => {
+    if (changed) fillTeacher();
+  });
+
   return [
     topBar('Soạn báo cáo', '#/', h('button', {
       class: 'icon-btn', type: 'button', 'aria-label': 'Xóa báo cáo', onclick: remove,
@@ -352,11 +407,12 @@ async function reportScreen(id) {
             report.date = e.target.value;
             showDay();
             touch();
+            fillTeacher();
           },
         }),
         dayText),
       school.el,
-      teacher.el),
+      h('div', { class: 'field' }, teacher.el, teacherHint.el)),
     h('section', { class: 'card' },
       h('h2', null, 'Các lớp'),
       report.classes.length > 0 && h('ol', { class: 'classes' }, report.classes.map(classCard)),
@@ -812,11 +868,47 @@ async function storageBlock() {
   }, `Xóa ảnh của ${old.length} báo cáo xuất quá ${KEEP_PHOTOS_DAYS} ngày`);
 }
 
+function scheduleBlock() {
+  const link = h('input', {
+    id: 'sheet', type: 'text', inputmode: 'url', autocomplete: 'off', value: settings.sheetLink,
+    placeholder: 'https://docs.google.com/spreadsheets/…',
+    onchange: () => {
+      const ok = setSheetLink(link.value.trim());
+      wrong.textContent = ok ? '' : 'Link chưa đúng. Hãy chép link Google Sheet từ thanh địa chỉ.';
+      wrong.hidden = ok;
+      state.refresh();
+    },
+  });
+  const wrong = h('p', { class: 'error', role: 'alert', hidden: true });
+
+  const state = live(() => {
+    const { data, error, loading } = schedule;
+    const names = data ? [...data.people].sort((a, b) => a[1].localeCompare(b[1], 'vi')) : [];
+    if (settings.assistant && !names.some(([key]) => key === me())) names.unshift([me(), settings.assistant]);
+    return h('div', { class: 'stack' },
+      loading && !data && h('p', { class: 'sub' }, 'Đang tải lịch…'),
+      error && h('p', { class: 'error', role: 'alert' }, error),
+      data && h('p', { class: 'sub' }, `Đã đọc ${data.weeks.length} tuần. ${updatedText()}.`),
+      names.length > 0 && h('div', { class: 'field' },
+        h('label', { for: 'assistant' }, 'Tên của bạn trong lịch'),
+        h('select', { id: 'assistant', value: settings.assistant ? me() : '', onchange: (e) => setAssistant(names.find(([key]) => key === e.target.value)?.[1] ?? '') },
+          h('option', { value: '' }, 'Chọn tên'), names.map(([key, name]) => h('option', { value: key }, name)))),
+      !settings.sheetLink && filePicker(data ? 'Mở file Excel khác' : 'Hoặc mở file Excel'));
+  });
+  onScheduleChange(state.refresh);
+
+  return h('div', { class: 'stack' },
+    h('div', { class: 'field' }, h('label', { for: 'sheet' }, 'Link Google Sheet'), link, wrong),
+    state.el,
+    h('p', { class: 'sub' }, 'App tự lấy lịch mới mỗi khi bạn mở, và 10 phút một lần khi đang mở. Link và lịch chỉ lưu trong trình duyệt này.'));
+}
+
 async function settingsScreen() {
   await flush();
   return [
     topBar('Cài đặt', '#/'),
     columns([
+      section('Lịch làm', scheduleBlock()),
       section('Nội dung', h('div', { class: 'field' },
         h('label', { for: 'opening' }, 'Câu mở đầu (ngày được thêm vào sau)'),
         h('input', {
@@ -841,14 +933,18 @@ const ROUTES = [
   [/^#\/r\/([^/]+)\/export$/, exportScreen],
   [/^#\/r\/([^/]+)$/, reportScreen],
   [/^#\/settings$/, settingsScreen],
+  [/^#\/pay$/, payScreen],
   [/^/, homeScreen],
 ];
 
 const scrolls = new Map(); // vị trí cuộn của từng màn hình, để quay lại đúng chỗ đang xem
+let shownDay = '';
 let turn = 0;
 async function render(scrollTop = 0) {
   const mine = ++turn;
   onPastePhotos = null;
+  onScheduleChange(() => {});
+  shownDay = todayISO();
   const [pattern, screen] = ROUTES.find(([p]) => p.test(here()));
   let view;
   try {
@@ -872,6 +968,7 @@ addEventListener('hashchange', () => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') flush();
+  else if (here() === '#/' && shownDay !== todayISO()) render(); // mở lại app vào ngày hôm sau
 });
 
 history.scrollRestoration = 'manual';
@@ -885,7 +982,10 @@ addEventListener('paste', (e) => {
 for (const type of ['dragover', 'drop']) addEventListener(type, (e) => e.preventDefault());
 
 trail.push(here());
-render();
+openSchedule().then(() => {
+  render();
+  watchSchedule();
+});
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('Chưa bật được chế độ ngoại tuyến:', err));

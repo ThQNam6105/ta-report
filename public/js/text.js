@@ -103,6 +103,20 @@ export function missingInClass(report, classId) {
   return findMissing(report).filter((item) => item.classId === classId);
 }
 
+export function timeOf(ms) {
+  const d = new Date(ms);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function statusText(report) {
+  if (!report.exportedAt) {
+    const n = findMissing(report).length;
+    return n ? `Còn ${n} mục` : 'Sẵn sàng xuất';
+  }
+  if (report.editedAfterExport) return 'Đã sửa sau khi xuất';
+  return `Đã xuất ${timeOf(report.exportedAt)}`;
+}
+
 /** Bật/tắt một câu mẫu trong ô nhận xét. */
 export function togglePhrase(text, phrase, glue = ' ') {
   const current = String(text ?? '').trim();
