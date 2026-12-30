@@ -49,7 +49,7 @@ npm run dev
 
 Mở http://localhost:5180. Chạy kiểm tra bằng `npm test`.
 
-Mỗi lần đẩy lên nhánh `main`, `.github/workflows/deploy.yml` chạy kiểm tra rồi đưa thư mục `public` lên GitHub Pages; Vercel làm tương tự theo `vercel.json`. Mỗi địa chỉ web giữ dữ liệu riêng, nên chỉ dùng một địa chỉ. Thêm tệp mới vào `public/js` thì thêm cả vào `SHELL` trong `public/sw.js` để dùng được khi mất mạng.
+Mỗi lần đẩy lên nhánh `main`, Vercel chạy kiểm tra rồi đưa thư mục `public` lên mạng theo `vercel.json`; kiểm tra không đạt thì bản cũ vẫn chạy. Thêm tệp mới vào `public/js` thì thêm cả vào `SHELL` trong `public/sw.js` để dùng được khi mất mạng.
 
 | Tệp trong `public/js` | Việc |
 | --- | --- |
