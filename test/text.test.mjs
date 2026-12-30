@@ -39,9 +39,9 @@ test('tin nhắn khớp mẫu báo cáo đang gửi trên Zalo', () => {
 
 test('nhiều lớp được đánh số, thiết bị hỏng ghi đúng ghi chú', () => {
   const r = sample();
-  r.classes.push({ ...r.classes[0], id: 'b', name: '6.3', present: 40, total: 42, equipment: 'issue', equipmentNote: 'Loa rè' });
+  r.classes.push({ ...r.classes[0], id: 'b', name: '6.3', present: 40, total: 42, absent: 'Lê An, Trần Bình', equipment: 'issue', equipmentNote: 'Loa rè' });
   const text = buildMessage(r);
-  assert.match(text, /\n\n2\/ Lớp 6\.3: 40\/42\n/);
+  assert.match(text, /\n\n2\/ Lớp 6\.3: 40\/42\n- Vắng 2: Lê An, Trần Bình\n- Nhận xét/);
   assert.match(text, /- Thiết bị dạy học: Loa rè/);
 });
 
@@ -61,14 +61,53 @@ test('phát hiện mục thiếu và số học sinh vô lý', () => {
   r.classes[0].photos = ['p1'];
   r.classes[0].present = 44;
   const missing = findMissing(r);
-  assert.deepEqual(missing.map((m) => m.text), ['Lớp 6.2: thiếu 1 ảnh', 'Lớp 6.2: số có mặt lớn hơn sĩ số']);
-  assert.equal(missing[0].hard, false);
-  assert.equal(missing[1].hard, true);
+  assert.deepEqual(missing.map((m) => m.text), ['Lớp 6.2: thiếu 1 ảnh', 'Lớp 6.2: số hiện diện lớn hơn sĩ số']);
+});
+
+test('không nắm sĩ số thì chỉ ghi hiện diện, không đòi tên vắng', () => {
+  const r = sample();
+  Object.assign(r.classes[0], { present: 40, total: null });
+  assert.deepEqual(findMissing(r).map((m) => m.text), ['Lớp 6.2: chưa có sĩ số']);
+  r.classes[0].totalUnknown = true;
+  assert.deepEqual(findMissing(r), []);
+  assert.match(buildMessage(r), /\n1\/ Lớp 6\.2: hiện diện 40\n- Nhận xét/);
+
+  Object.assign(r.classes[0], { total: 43, absent: 'Lê An' }); // số và tên còn sót từ lúc chọn "Có sĩ số"
+  assert.deepEqual(findMissing(r), []);
+  assert.match(buildMessage(r), /Lớp 6\.2: hiện diện 40\n- Nhận xét/);
+  r.classes[0].present = null;
+  assert.deepEqual(findMissing(r).map((m) => m.text), ['Lớp 6.2: chưa có số hiện diện']);
+});
+
+test('có bạn vắng thì phải ghi đủ tên', () => {
+  const r = sample();
+  const missing = (absent) => {
+    Object.assign(r.classes[0], { present: 40, absent });
+    return findMissing(r).map((m) => m.text);
+  };
+  assert.deepEqual(missing(undefined), ['Lớp 6.2: chưa ghi tên 3 bạn vắng']);
+  assert.deepEqual(missing('Lê An\n , '), ['Lớp 6.2: chưa ghi tên 2 bạn vắng']);
+  assert.deepEqual(missing('Lê An, Trần Bình, Đỗ Chi, Hồ Dũng'), ['Lớp 6.2: vắng 3 bạn nhưng ghi 4 tên']);
+  assert.deepEqual(missing('1. Lê  An\n2) Trần Bình\n- Đỗ Chi'), []);
+  assert.match(buildMessage(r), /Lớp 6\.2: 40\/43\n- Vắng 3: Lê An, Trần Bình, Đỗ Chi\n/);
+  r.classes[0].present = 43; // đủ lớp thì tên ghi trước đó không vào báo cáo
+  assert.doesNotMatch(buildMessage(r), /Vắng/);
+});
+
+test('mỗi mục bỏ trống đều bị báo thiếu', () => {
+  const blank = { school: '', teacher: '', teacherNote: '' };
+  for (const [key, value] of Object.entries(blank)) assert.equal(findMissing({ ...sample(), [key]: value }).length, 1, key);
+  assert.equal(findMissing({ ...sample(), classes: [] }).length, 1);
+  for (const [key, value] of Object.entries({ name: '', photos: [], present: null, total: null, mood: ' ', equipment: null })) {
+    const r = sample();
+    r.classes[0][key] = value;
+    assert.equal(findMissing(r).length, 1, key);
+  }
 });
 
 test('không có học sinh nào (0) vẫn là số hợp lệ', () => {
   const r = sample();
-  r.classes[0].present = 0;
+  Object.assign(r.classes[0], { present: 0, absent: Array.from({ length: 43 }, (_, i) => `Bạn ${i}`).join('\n') });
   assert.deepEqual(findMissing(r), []);
   assert.match(buildMessage(r), /Lớp 6\.2: 0\/43/);
 });

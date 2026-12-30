@@ -31,10 +31,27 @@ export function hasCount(value) {
   return Number.isInteger(value) && value >= 0;
 }
 
+/** "40/43", hoặc chỉ "40" khi không nắm sĩ số (`totalUnknown`). */
 export function countText(cls) {
-  if (hasCount(cls.present) && hasCount(cls.total)) return `${cls.present}/${cls.total}`;
-  if (hasCount(cls.present)) return String(cls.present);
-  return '';
+  if (!hasCount(cls.present)) return '';
+  return hasCount(cls.total) && !cls.totalUnknown ? `${cls.present}/${cls.total}` : String(cls.present);
+}
+
+/** Như trên nhưng đọc riêng vẫn hiểu, dùng trong tin nhắn và trên ảnh: "hiện diện 40". */
+export function countLabel(cls) {
+  const text = countText(cls);
+  return text && !text.includes('/') ? `hiện diện ${text}` : text;
+}
+
+/** Số bạn vắng; 0 khi không nắm sĩ số hoặc chưa nhập đủ hai số. */
+export function absentCount(cls) {
+  if (cls.totalUnknown || !hasCount(cls.present) || !hasCount(cls.total)) return 0;
+  return Math.max(0, cls.total - cls.present);
+}
+
+/** Tên các bạn vắng: mỗi tên một dòng, hoặc cách nhau bằng dấu phẩy. */
+export function absentNames(cls) {
+  return String(cls.absent ?? '').split(/[\n,;]/).map((name) => clean(name).replace(/^(?:[-+•]|\d+[.)/])\s*/, '')).filter(Boolean);
 }
 
 export function equipmentText(cls) {
@@ -55,8 +72,10 @@ export function buildMessage(report, opening = DEFAULT_OPENING) {
   if (clean(report.teacher)) blocks.push(`+ GVNN: ${clean(report.teacher)}`);
 
   report.classes.forEach((cls, i) => {
-    const count = countText(cls);
+    const count = countLabel(cls);
     const lines = [`${i + 1}/ Lớp ${clean(cls.name)}${count ? `: ${count}` : ''}`];
+    const names = absentNames(cls);
+    if (absentCount(cls) && names.length) lines.push(`- Vắng ${absentCount(cls)}: ${names.join(', ')}`);
     if (clean(cls.mood)) lines.push(`- Nhận xét học sinh và không khí lớp học: ${clean(cls.mood)}`);
     if (equipmentText(cls)) lines.push(`- Thiết bị dạy học: ${equipmentText(cls)}`);
     blocks.push(lines.join('\n'));
@@ -70,26 +89,29 @@ export function buildMessage(report, opening = DEFAULT_OPENING) {
   return blocks.join('\n\n');
 }
 
-/**
- * Liệt kê mục còn thiếu. `hard: true` là mục bắt buộc phải có mới xuất được
- * (không có thì tin nhắn vô nghĩa); còn lại chỉ nhắc.
- */
+/** Liệt kê mục còn thiếu. Còn bất kỳ mục nào thì chưa xuất được báo cáo. */
 export function findMissing(report) {
   const out = [];
-  if (!clean(report.school)) out.push({ text: 'Tên trường', hard: true });
-  if (!clean(report.teacher)) out.push({ text: 'Tên GVNN', hard: true });
-  if (!report.classes.length) out.push({ text: 'Chưa có lớp nào', hard: true });
+  if (!clean(report.school)) out.push({ text: 'Tên trường' });
+  if (!clean(report.teacher)) out.push({ text: 'Tên GVNN' });
+  if (!report.classes.length) out.push({ text: 'Chưa có lớp nào' });
 
   report.classes.forEach((cls, i) => {
     const name = clean(cls.name);
     const label = name ? `Lớp ${name}` : `Lớp thứ ${i + 1}`;
-    const add = (text, hard = false) => out.push({ text: `${label}: ${text}`, classId: cls.id, hard });
+    const add = (text) => out.push({ text: `${label}: ${text}`, classId: cls.id });
 
-    if (!name) add('chưa có tên lớp', true);
+    if (!name) add('chưa có tên lớp');
     const lack = PHOTOS_PER_CLASS - cls.photos.length;
     if (lack > 0) add(`thiếu ${lack} ảnh`);
-    if (!hasCount(cls.present) || !hasCount(cls.total)) add('chưa có số học sinh');
-    else if (cls.present > cls.total) add('số có mặt lớn hơn sĩ số', true);
+    const needTotal = !cls.totalUnknown && !hasCount(cls.total);
+    if (!hasCount(cls.present)) add(needTotal ? 'chưa có số học sinh' : 'chưa có số hiện diện');
+    else if (needTotal) add('chưa có sĩ số');
+    else if (!cls.totalUnknown && cls.present > cls.total) add('số hiện diện lớn hơn sĩ số');
+    const absent = absentCount(cls);
+    const names = absent ? absentNames(cls).length : 0;
+    if (names < absent) add(`chưa ghi tên ${absent - names} bạn vắng`);
+    else if (names > absent) add(`vắng ${absent} bạn nhưng ghi ${names} tên`);
     if (!clean(cls.mood)) add('chưa nhận xét không khí lớp');
     if (!cls.equipment) add('chưa ghi thiết bị dạy học');
     else if (cls.equipment === 'issue' && !clean(cls.equipmentNote)) add('chưa ghi rõ thiết bị bị gì');

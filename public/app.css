@@ -38,8 +38,9 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; scroll-padding: 70px 0 100px; } /* ô đang gõ không nằm dưới thanh trên và thanh dưới */
 
 body {
   margin: 0;
@@ -301,6 +302,9 @@ input[type="checkbox"] { flex: none; width: 20px; height: 20px; margin: 0; accen
 
 /* Sĩ số */
 .counts { display: flex; align-items: flex-start; justify-content: center; gap: 12px; margin-bottom: 14px; }
+.choices + .counts { margin-top: 18px; }
+.row + .field { margin-top: 18px; }
+.row:has(> .grow[hidden]) > .btn { flex: 1; }
 .count { flex: 1; text-align: center; }
 .count input {
   height: 76px;

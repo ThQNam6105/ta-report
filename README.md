@@ -19,7 +19,9 @@ Vào **Cài đặt → Lịch làm**, dán link Google Sheet rồi chọn tên c
 
 1. Chạm vào ca dạy để điền sẵn ngày, trường, GVNN và lớp; hoặc bấm **Tạo báo cáo** để tự nhập.
 2. Mỗi lớp: 2 ảnh, số học sinh, không khí lớp, thiết bị. Trên máy tính có thể kéo thả ảnh hoặc dán bằng Ctrl+V.
-3. **Xem lại và xuất**: bấm **Chép nội dung**, dán vào nhóm Zalo, quay lại bấm **Chép ảnh ghép**, dán tiếp.
+   - **Có sĩ số**: nhập hiện diện và sĩ số; có bạn vắng thì ghi đủ tên từng bạn.
+   - **Chỉ hiện diện**: dùng khi không nắm sĩ số.
+3. **Xem lại và xuất**: còn mục nào chưa làm thì app liệt kê và khóa các nút xuất. Đủ rồi thì bấm **Chép nội dung**, dán vào nhóm Zalo, quay lại bấm **Chép ảnh ghép**, dán tiếp.
 
 Nếu Zalo trên điện thoại không cho dán ảnh, dùng nút **Chia sẻ ảnh sang Zalo** hoặc **Tải ảnh về máy**.
 

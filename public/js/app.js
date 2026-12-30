@@ -5,7 +5,7 @@ import {
   settings, saveSettings, remember, recentSchools, recentTeachers, knownClasses, knownTotal,
 } from './settings.js';
 import {
-  PHOTOS_PER_CLASS, countText, equipmentText, findMissing, hasCount,
+  PHOTOS_PER_CLASS, absentCount, absentNames, countText, equipmentText, findMissing, hasCount,
   missingInClass, shortDay, statusText, todayISO, togglePhrase, weekday,
 } from './text.js';
 import {
@@ -29,7 +29,7 @@ let dirty = false;
 let saveTimer;
 
 const blankClass = () => ({
-  id: db.newId(), name: '', present: null, total: null, mood: '', equipment: null, equipmentNote: '', photos: [],
+  id: db.newId(), name: '', present: null, total: null, totalUnknown: false, absent: '', mood: '', equipment: null, equipmentNote: '', photos: [],
 });
 
 const blankReport = () => ({
@@ -548,30 +548,69 @@ async function classScreen(id, classId) {
       touch();
       sync();
     };
-    const step = (delta) => () =>
-      setPresent(Math.max(0, Math.min(cls.total ?? 999, (cls.present ?? cls.total ?? 0) + delta)));
+    const step = (delta) => () => {
+      const limit = cls.totalUnknown ? null : cls.total;
+      setPresent(Math.max(0, Math.min(limit ?? 999, (cls.present ?? limit ?? 0) + delta)));
+    };
     const warning = h('p', { class: 'error', role: 'alert' });
     const full = h('button', { class: 'btn outline grow', type: 'button', onclick: () => setPresent(cls.total) });
+    const mode = (unknown, label) => h('button', {
+      class: 'choice ok', type: 'button',
+      onclick: () => {
+        cls.totalUnknown = unknown;
+        touch();
+        sync();
+      },
+    }, label);
+    const known = mode(false, 'Có sĩ số');
+    const unknown = mode(true, 'Chỉ hiện diện');
+
+    const names = h('textarea', {
+      id: 'absent', rows: 2, autocomplete: 'off', placeholder: 'Mỗi tên một dòng, hoặc cách nhau bằng dấu phẩy', value: cls.absent ?? '',
+      oninput: () => {
+        cls.absent = names.value;
+        touch();
+        sync();
+      },
+    });
+    const namesLabel = h('label', { for: 'absent' });
+    const namesLeft = h('span', { class: 'sub', role: 'status' });
+    const absent = h('div', { class: 'field' }, namesLabel, names, namesLeft);
 
     const sync = () => {
       for (const [key, input] of Object.entries(inputs)) {
         const text = String(cls[key] ?? '');
         if (input.value !== text) input.value = text;
       }
+      known.setAttribute('aria-pressed', String(!cls.totalUnknown));
+      unknown.setAttribute('aria-pressed', String(!!cls.totalUnknown));
+      for (const el of [slash, totalField, full]) el.hidden = !!cls.totalUnknown;
       full.disabled = !hasCount(cls.total);
       full.textContent = hasCount(cls.total) ? `Đủ ${cls.total} bạn` : 'Nhập sĩ số trước';
-      const tooMany = hasCount(cls.present) && hasCount(cls.total) && cls.present > cls.total;
-      warning.textContent = tooMany ? 'Số có mặt đang lớn hơn sĩ số.' : '';
+      const tooMany = !cls.totalUnknown && hasCount(cls.present) && hasCount(cls.total) && cls.present > cls.total;
+      warning.textContent = tooMany ? 'Số hiện diện đang lớn hơn sĩ số.' : '';
       warning.hidden = !tooMany;
+
+      const away = absentCount(cls);
+      const written = absentNames(cls).length;
+      absent.hidden = !away;
+      namesLabel.textContent = `Tên ${away} học sinh vắng`;
+      namesLeft.classList.toggle('warn', written !== away);
+      if (written < away) namesLeft.textContent = `Còn thiếu ${away - written} tên.`;
+      else namesLeft.textContent = written > away ? `Vắng ${away} bạn nhưng đang ghi ${written} tên.` : `Đã đủ ${away} tên.`;
     };
 
+    const slash = h('span', { class: 'slash', 'aria-hidden': 'true' }, '/');
+    const totalField = field('total', 'Sĩ số');
     const el = h('div', null,
-      h('div', { class: 'counts' }, field('present', 'Có mặt'), h('span', { class: 'slash', 'aria-hidden': 'true' }, '/'), field('total', 'Sĩ số')),
+      h('div', { class: 'choices', role: 'group', 'aria-label': 'Cách ghi số học sinh' }, known, unknown),
+      h('div', { class: 'counts' }, field('present', 'Hiện diện'), slash, totalField),
       warning,
       h('div', { class: 'row' },
-        h('button', { class: 'btn outline', type: 'button', 'aria-label': 'Bớt một học sinh có mặt', onclick: step(-1) }, '−1'),
+        h('button', { class: 'btn outline', type: 'button', 'aria-label': 'Bớt một học sinh hiện diện', onclick: step(-1) }, '−1'),
         full,
-        h('button', { class: 'btn outline', type: 'button', 'aria-label': 'Thêm một học sinh có mặt', onclick: step(1) }, '+1')));
+        h('button', { class: 'btn outline', type: 'button', 'aria-label': 'Thêm một học sinh hiện diện', onclick: step(1) }, '+1')),
+      absent);
     sync();
     return { el, sync };
   })();
@@ -674,7 +713,7 @@ async function exportScreen(id) {
   if (!report) return go('#/', { replace: true });
   await flush();
   const missing = findMissing(report);
-  const blocked = missing.some((m) => m.hard);
+  const blocked = missing.length > 0;
   const photoCount = report.classes.reduce((n, c) => n + c.photos.length, 0);
   report.copied ??= [];
 
@@ -765,7 +804,8 @@ async function exportScreen(id) {
             shared ? 'Chia sẻ các ảnh tiếp theo' : 'Chia sẻ ảnh sang Zalo'),
           h('button', { class: 'btn outline grow', type: 'button', disabled: blocked, onclick: download }, 'Tải ảnh về máy'))),
       h('footer', { class: 'bottom' }, next
-        ? h('button', { class: 'btn primary wide', type: 'button', disabled: blocked, onclick: () => run(next) }, `${verbFor(next)} ${next.label}`)
+        ? h('button', { class: 'btn primary wide', type: 'button', disabled: blocked, onclick: () => run(next) },
+          blocked ? `Còn ${missing.length} mục chưa làm` : `${verbFor(next)} ${next.label}`)
         : h('button', {
           class: 'btn outline wide', type: 'button',
           onclick: async () => {
@@ -797,8 +837,8 @@ async function exportScreen(id) {
   return [
     topBar('Xuất báo cáo', `#/r/${id}`),
     columns([
-      missing.length > 0 && h('section', { class: 'card alert' },
-        h('h2', null, blocked ? 'Cần bổ sung trước khi xuất' : 'Còn thiếu'),
+      blocked && h('section', { class: 'card alert' },
+        h('h2', null, 'Làm nốt các mục này mới xuất được'),
         missingList(missing, id)),
       preview.el,
     ], panel.el),

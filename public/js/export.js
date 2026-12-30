@@ -2,7 +2,7 @@
 // Bộ nhớ tạm chỉ giữ được một thứ mỗi lần, nên báo cáo được chia thành các phần chép lần lượt.
 
 import { settings } from './settings.js';
-import { buildMessage, countText, shortDay, weekday } from './text.js';
+import { buildMessage, countLabel, shortDay, weekday } from './text.js';
 
 const SHEET_WIDTH = 1600;
 const SHEET_MAX_PIXELS = 12_000_000; // iPhone không vẽ được ảnh quá lớn
@@ -22,7 +22,7 @@ function hash(text) {
 }
 
 const sheetTitle = (report) => `${report.school.trim()} · ${weekday(report.date)}, ${shortDay(report.date)}`;
-const classLabel = (cls) => [`Lớp ${cls.name.trim()}`, countText(cls)].filter(Boolean).join(': ');
+const classLabel = (cls) => [`Lớp ${cls.name.trim()}`, countLabel(cls)].filter(Boolean).join(': ');
 
 /**
  * Các phần cần chép. Khóa của mỗi phần gắn với nội dung của nó,

@@ -86,7 +86,7 @@ export function remember(report) {
     if (teacher) entry.teacher = teacher;
     for (const cls of report.classes) {
       const name = cls.name.trim();
-      if (name && hasCount(cls.total)) entry.classes[name] = { total: cls.total };
+      if (name && hasCount(cls.total) && !cls.totalUnknown) entry.classes[name] = { total: cls.total };
     }
   }
   saveSettings();
