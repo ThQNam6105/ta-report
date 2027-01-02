@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildMessage, findMissing, lockReason, togglePhrase, weekday, shortDay, todayISO,
+  buildMessage, findMissing, isUntouched, lockReason, togglePhrase, weekday, shortDay, todayISO,
 } from '../public/js/text.js';
 
 const sample = () => ({
@@ -58,6 +58,34 @@ test('chỉ tạo được báo cáo trong đúng ngày dạy', () => {
   assert.equal(lockReason('2026-12-31', '2027-01-01'), 'Đã quá hạn');
   assert.equal(lockReason('2027-01-04', '2027-01-02'), 'Chưa đến hạn');
   assert.equal(lockReason(todayISO()), '');
+});
+
+test('chỉ coi là chưa điền gì khi người dùng chưa sửa gì', () => {
+  const label = 'THCS Nguyễn Du';
+  const fresh = (more = {}, cls = {}) => ({
+    date: '2026-12-31', shiftId: '2026-12-31|NGUYEN DU|07:15', school: label, teacher: 'Mr. John', sheetTeacher: 'Mr. John', teacherNote: '',
+    createdAt: 1000, updatedAt: 90000, exportedAt: null, sheetClasses: [{ name: '6.2', total: 43 }], ...more,
+    classes: [{
+      name: '6.2', present: null, total: 43, totalUnknown: false, absent: '', mood: '', equipment: null, equipmentNote: '', photos: [], ...cls,
+    }],
+  });
+  assert.equal(isUntouched(fresh(), label), true);
+  const edits = [
+    { teacher: 'Mr. Tom' }, { teacherNote: 'Tốt' }, { school: 'Khác' }, { exportedAt: 5 }, { date: '2027-01-07' }, { shiftId: undefined },
+    { sheetClasses: [] }, // thêm lớp
+  ];
+  for (const more of edits) assert.equal(isUntouched(fresh(more), label), false, JSON.stringify(more));
+  const classEdits = [
+    { name: '6.3' }, { present: 0 }, { total: 42 }, { totalUnknown: true }, { absent: 'Lê An' }, { mood: 'Ngoan' }, { equipment: 'ok' },
+    { equipmentNote: 'Loa rè' }, { photos: ['p1'] },
+  ];
+  for (const cls of classEdits) assert.equal(isUntouched(fresh({}, cls), label), false, JSON.stringify(cls));
+
+  // Báo cáo tạo từ bản cũ: không biết sĩ số là app điền hay người dùng gõ, trừ khi chưa sửa lần nào.
+  const old = { sheetClasses: undefined };
+  assert.equal(isUntouched(fresh(old, { total: null }), label), true);
+  assert.equal(isUntouched(fresh(old), label), false);
+  assert.equal(isUntouched(fresh({ ...old, updatedAt: 1001 }), label), true);
 });
 
 test('báo cáo đủ thì không còn mục thiếu', () => {

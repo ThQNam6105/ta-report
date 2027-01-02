@@ -6,7 +6,7 @@ import {
 } from './settings.js';
 import {
   PHOTOS_PER_CLASS, absentCount, absentNames, countText, equipmentText, findMissing, hasCount,
-  lockReason, missingInClass, shortDay, statusText, todayISO, togglePhrase, weekday,
+  isUntouched, lockReason, missingInClass, shortDay, statusText, todayISO, togglePhrase, weekday,
 } from './text.js';
 import {
   SHARE_LIMIT, canCopyImages, copyPart, downloadFile, planParts, prepareImages, shareFiles,
@@ -230,6 +230,7 @@ function reportRow(report) {
 /** Báo cáo điền sẵn từ một ca dạy. `sheetTeacher` để biết tên GVNN là do lịch điền hay do người dùng sửa. */
 function reportFromShift(date, shift) {
   const school = schoolLabel(shift.school);
+  const classes = shift.classes.map((c) => ({ name: c.name, total: knownTotal(school, c.name) }));
   return {
     ...blankReport(),
     date,
@@ -238,13 +239,24 @@ function reportFromShift(date, shift) {
     sheetSchool: shift.school,
     sheetTeacher: shift.teacher,
     shiftId: shiftId(date, shift),
-    classes: shift.classes.map((c) => ({ ...blankClass(), name: c.name, total: knownTotal(school, c.name) })),
+    sheetClasses: classes,
+    classes: classes.map((c) => ({ ...blankClass(), ...c })),
   };
+}
+
+/** Ngày khác đã khóa, nên báo cáo chưa điền gì của ngày khác cũng không giữ lại. Trả về các báo cáo còn lại. */
+async function dropUntouched(reports) {
+  const gone = reports.filter((r) => lockReason(r.date) && isUntouched(r, schoolLabel(r.sheetSchool)));
+  if (!gone.length) return reports;
+  await Promise.all(gone.map((r) => db.deleteReport(r)));
+  if (gone.some((r) => r.id === current?.id)) current = null;
+  toast(`Đã xóa ${gone.length} báo cáo chưa điền gì của ngày khác.`);
+  return reports.filter((r) => !gone.includes(r));
 }
 
 async function homeScreen() {
   await flush();
-  const reports = (await db.listReports()).sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt);
+  const reports = (await dropUntouched(await db.listReports())).sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt);
   const drafts = reports.filter((r) => !r.exportedAt);
   const exported = reports.filter((r) => r.exportedAt);
 

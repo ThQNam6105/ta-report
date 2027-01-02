@@ -17,7 +17,7 @@ Vào **Cài đặt → Lịch làm**, dán link Google Sheet rồi chọn tên c
 
 ## Báo cáo
 
-1. Chạm vào ca dạy **hôm nay** để tạo báo cáo, điền sẵn ngày, trường, GVNN và lớp. Ca ngày trước ghi **Đã quá hạn**, ca ngày sau ghi **Chưa đến hạn** và không tạo được. Báo cáo đã tạo thì mở, sửa và xuất lúc nào cũng được.
+1. Chạm vào ca dạy **hôm nay** để tạo báo cáo, điền sẵn ngày, trường, GVNN và lớp. Ca ngày trước ghi **Đã quá hạn**, ca ngày sau ghi **Chưa đến hạn** và không tạo được. Báo cáo đã điền dở thì mở, sửa và xuất lúc nào cũng được; báo cáo chưa điền gì mà qua ngày thì app tự xóa.
 2. Mỗi lớp: 2 ảnh, số học sinh, không khí lớp, thiết bị. Trên máy tính có thể kéo thả ảnh hoặc dán bằng Ctrl+V.
    - **Có sĩ số**: nhập hiện diện và sĩ số; có bạn vắng thì ghi đủ tên từng bạn.
    - **Chỉ hiện diện**: dùng khi không nắm sĩ số.

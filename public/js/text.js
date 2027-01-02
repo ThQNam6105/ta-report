@@ -33,6 +33,21 @@ export function lockReason(date, today = todayISO()) {
   return date < today ? 'Đã quá hạn' : 'Chưa đến hạn';
 }
 
+/**
+ * Báo cáo tạo từ ca dạy mà chưa ai điền gì thêm; `label` là tên trường app tự điền.
+ * Chỉ trả về true khi chắc chắn, vì báo cáo như vậy của ngày khác sẽ bị xóa.
+ */
+export function isUntouched(report, label) {
+  if (report.exportedAt || !report.shiftId?.startsWith(`${report.date}|`)) return false;
+  if (report.updatedAt - report.createdAt < 50) return true; // chưa sửa lần nào từ lúc tạo
+  const was = report.sheetClasses; // báo cáo tạo từ bản cũ không có mục này
+  return report.school === label && report.teacher === report.sheetTeacher && !report.teacherNote.trim()
+    && (!was || was.length === report.classes.length)
+    && report.classes.every((c, i) => c.name === (was ? was[i].name : c.name) && c.total === (was ? was[i].total : null)
+      && !c.photos.length && !hasCount(c.present) && !c.totalUnknown && !c.absent?.trim()
+      && !c.mood.trim() && !c.equipment && !c.equipmentNote.trim());
+}
+
 export function hasCount(value) {
   return Number.isInteger(value) && value >= 0;
 }
