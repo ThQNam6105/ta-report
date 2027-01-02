@@ -1,4 +1,6 @@
-# Báo cáo và tính lương cho trợ giảng
+# TA's tools
+
+Báo cáo lớp học và tính lương cho trợ giảng.
 
 Trang web gồm hai phần dùng chung một lịch dạy:
 

@@ -14,6 +14,7 @@ const TYPES = {
   '.js': 'text/javascript; charset=utf-8',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.png': 'image/png',
+  '.svg': 'image/svg+xml',
 };
 
 createServer(async (req, res) => {
@@ -29,4 +30,4 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Không tìm thấy trang');
   }
-}).listen(PORT, '127.0.0.1', () => console.log(`Báo cáo và tính lương: http://localhost:${PORT}`));
+}).listen(PORT, '127.0.0.1', () => console.log(`TA's tools: http://localhost:${PORT}`));
