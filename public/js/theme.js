@@ -11,8 +11,8 @@
     }
     const dark = choice === 'dark' || (choice !== 'light' && system.matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    // Thanh trạng thái của điện thoại trùng màu --board trong app.css.
-    document.querySelector('meta[name="theme-color"]').content = dark ? '#14233f' : '#f26200';
+    // Thanh trạng thái của điện thoại trùng màu --bg trong app.css.
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#0a1120' : '#f6f6f7';
   };
 
   applyTheme();

@@ -8,6 +8,7 @@ const PATHS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   next: '<path d="M9 5l7 7-7 7"/>',
+  lock: '<path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
 };
 
@@ -45,11 +46,11 @@ export function live(build) {
   return { get el() { return el; }, refresh };
 }
 
-/** Hàng trên cùng của bảng: chuyển giữa hai phần của app. */
-export const boardTop = (current) => h('div', { class: 'board-top' },
-  h('nav', { 'aria-label': 'Phần chính' }, [['#/', 'Báo cáo'], ['#/pay', 'Tính lương']].map(([href, text]) =>
+/** Thanh kính mờ nổi giữa đầu trang: chuyển giữa hai phần của app, và nút vào Cài đặt. */
+export const mainNav = (current) => h('div', { class: 'main-nav' },
+  h('nav', { class: 'glass', 'aria-label': 'Phần chính' }, [['#/', 'Báo cáo'], ['#/pay', 'Tính lương']].map(([href, text]) =>
     h('a', { href, 'aria-current': href === current ? 'page' : null }, text))),
-  h('a', { class: 'icon-btn', href: '#/settings', 'aria-label': 'Cài đặt' }, icon('gear')));
+  h('a', { class: 'icon-btn glass', href: '#/settings', 'aria-label': 'Cài đặt' }, icon('gear')));
 
 /** ‹ Tuần 18 (28/12 – 02/01) › */
 export function stepper({ unit, label, index, last, go }) {

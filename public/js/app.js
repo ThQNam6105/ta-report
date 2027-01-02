@@ -1,4 +1,4 @@
-import { ask, boardTop, h, icon, live, toast } from './ui.js';
+import { ask, h, icon, live, mainNav, toast } from './ui.js';
 import * as db from './db.js';
 import { shrinkPhoto } from './photo.js';
 import {
@@ -6,7 +6,7 @@ import {
 } from './settings.js';
 import {
   PHOTOS_PER_CLASS, absentCount, absentNames, countText, equipmentText, findMissing, hasCount,
-  missingInClass, shortDay, statusText, todayISO, togglePhrase, weekday,
+  lockReason, missingInClass, shortDay, statusText, todayISO, togglePhrase, weekday,
 } from './text.js';
 import {
   SHARE_LIMIT, canCopyImages, copyPart, downloadFile, planParts, prepareImages, shareFiles,
@@ -247,15 +247,13 @@ async function homeScreen() {
   const reports = (await db.listReports()).sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt);
   const drafts = reports.filter((r) => !r.exportedAt);
   const exported = reports.filter((r) => r.exportedAt);
-  const today = todayISO();
-
-  const create = async () => {
-    await flush();
-    current = blankReport();
-    go(`#/r/${current.id}`);
-  };
 
   const createFrom = async (date, shift) => {
+    const locked = lockReason(date); // trang có thể mở từ hôm trước
+    if (locked) {
+      toast(`${locked}. Chỉ tạo được báo cáo trong ngày dạy.`);
+      return render();
+    }
     await flush();
     current = reportFromShift(date, shift);
     await persist(current);
@@ -263,16 +261,13 @@ async function homeScreen() {
   };
 
   return [
-    h('header', { class: 'board' },
-      boardTop('#/'),
-      h('h1', null, weekday(today)),
-      h('p', { class: 'board-date' }, shortDay(today)),
-      h('button', { class: 'btn cta', type: 'button', onclick: create }, icon('plus'), 'Tạo báo cáo')),
+    mainNav('#/'),
+    h('h1', { class: 'unseen' }, 'Báo cáo'),
     schedulePanel(reports, createFrom),
     drafts.length > 0 && h('section', { class: 'list' }, h('h2', null, 'Đang soạn'), h('ul', null, drafts.map(reportRow))),
     exported.length > 0 && h('section', { class: 'list' }, h('h2', null, 'Đã xuất'), h('ul', null, exported.map(reportRow))),
     !reports.length && h('p', { class: 'empty' },
-      'Mỗi báo cáo gồm một trường, một giáo viên và các lớp trong ngày. Tên trường, lớp và sĩ số được ghi nhớ cho lần sau.'),
+      'Chưa có báo cáo nào. Chạm vào ca dạy hôm nay để tạo; ca ngày khác thì khóa.'),
   ];
 }
 

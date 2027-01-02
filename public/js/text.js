@@ -27,6 +27,12 @@ export function shortDay(iso) {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 }
 
+/** Chỉ tạo được báo cáo trong đúng ngày dạy. Trả về lý do khóa, hoặc '' nếu được tạo. */
+export function lockReason(date, today = todayISO()) {
+  if (date === today) return '';
+  return date < today ? 'Đã quá hạn' : 'Chưa đến hạn';
+}
+
 export function hasCount(value) {
   return Number.isInteger(value) && value >= 0;
 }

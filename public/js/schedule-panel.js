@@ -2,7 +2,7 @@
 
 import { h, icon, live, stepper } from './ui.js';
 import { settings } from './settings.js';
-import { shortDay, statusText, timeOf, todayISO, weekday } from './text.js';
+import { lockReason, shortDay, statusText, timeOf, todayISO, weekday } from './text.js';
 import { currentWeek, dayIndex, dayInWeek, dayMonth, mondayOf, shiftsOf, weekLabel } from './schedule.js';
 import { dismissNews, me, onScheduleChange, refreshSchedule, schedule, schoolLabel } from './schedule-store.js';
 
@@ -67,16 +67,18 @@ export function schedulePanel(reports, start) {
 
   const shiftRow = (date, shift) => {
     const report = reportOf(reports, date, shift);
+    const locked = report ? '' : lockReason(date);
     const inside = [
       h('span', { class: 'hours' }, h('span', null, shift.start), h('span', null, shift.end)),
       h('span', { class: 'grow' },
         h('strong', null, schoolLabel(shift.school)),
         h('span', { class: 'sub' }, shift.teacher || 'Lịch chưa ghi tên GVNN'),
         h('span', { class: 'sub' }, `Lớp ${shift.classes.map((c) => c.name + (c.note ? ` (${c.note})` : '')).join(', ')}`)),
-      h('span', { class: `status ${report ? (report.exportedAt && !report.editedAfterExport ? 'done' : '') : 'new'}` },
-        report ? statusText(report) : 'Tạo báo cáo'),
-      icon('next'),
+      h('span', { class: `status ${report ? (report.exportedAt && !report.editedAfterExport ? 'done' : '') : locked ? 'done' : 'new'}` },
+        report ? statusText(report) : locked || 'Tạo báo cáo'),
+      icon(locked ? 'lock' : 'next'),
     ];
+    if (locked) return h('li', null, h('div', { class: 'report-row locked' }, inside));
     return h('li', null, report
       ? h('a', { class: 'report-row', href: `#/r/${report.id}` }, inside)
       : h('button', { class: 'report-row', type: 'button', onclick: () => start(date, shift) }, inside));

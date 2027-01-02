@@ -1,6 +1,6 @@
 // Màn hình tính lương: tổng theo tuần hoặc tháng, chi tiết từng tiết, và đơn giá.
 
-import { boardTop, h, live, stepper } from './ui.js';
+import { h, live, mainNav, stepper } from './ui.js';
 import { settings, saveSettings } from './settings.js';
 import { todayISO } from './text.js';
 import { DAY_NAMES, clock, currentWeek, dayInWeek, dayMonth, weekLabel } from './schedule.js';
@@ -50,7 +50,7 @@ const ready = () => schedule.data && settings.assistant;
 
 function headerView(refreshAll) {
   if (!ready()) {
-    return h('header', { class: 'board' }, boardTop('#/pay'),
+    return h('header', { class: 'board' },
       h('h1', null, 'Tính lương'),
       h('p', { class: 'board-date' }, 'Từ lịch dạy của trung tâm'));
   }
@@ -70,7 +70,7 @@ function headerView(refreshAll) {
   }, text);
 
   const list = byMonth ? months : weeks;
-  return h('header', { class: 'board pay-board' }, boardTop('#/pay'),
+  return h('header', { class: 'board pay-board' },
     h('h1', null, hasRate() ? money(result.pay) : `${result.count} tiết`),
     h('p', { class: 'board-date' }, result.count ? `${hasRate() ? `${result.count} tiết, ` : ''}${hoursLong(result.minutes)}`
       : `Không có tiết nào trong ${byMonth ? 'tháng' : 'tuần'} này`),
@@ -285,5 +285,5 @@ export function payScreen() {
     if (!hadData && ready()) rates.refresh();
     hadData = ready();
   });
-  return ratesFirst ? [header.el, rates.el, body.el] : [header.el, body.el, rates.el];
+  return [mainNav('#/pay'), header.el, ...(ratesFirst ? [rates.el, body.el] : [body.el, rates.el])];
 }

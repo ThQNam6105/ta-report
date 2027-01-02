@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildMessage, findMissing, togglePhrase, weekday, shortDay, todayISO,
+  buildMessage, findMissing, lockReason, togglePhrase, weekday, shortDay, todayISO,
 } from '../public/js/text.js';
 
 const sample = () => ({
@@ -50,6 +50,14 @@ test('ngày và thứ', () => {
   assert.equal(weekday('2026-12-13'), 'Chủ nhật');
   assert.equal(weekday('2026-12-14'), 'Thứ hai');
   assert.equal(todayISO(new Date(2026, 0, 5, 23, 59)), '2026-01-05');
+});
+
+test('chỉ tạo được báo cáo trong đúng ngày dạy', () => {
+  assert.equal(lockReason('2027-01-02', '2027-01-02'), '');
+  assert.equal(lockReason('2027-01-01', '2027-01-02'), 'Đã quá hạn');
+  assert.equal(lockReason('2026-12-31', '2027-01-01'), 'Đã quá hạn');
+  assert.equal(lockReason('2027-01-04', '2027-01-02'), 'Chưa đến hạn');
+  assert.equal(lockReason(todayISO()), '');
 });
 
 test('báo cáo đủ thì không còn mục thiếu', () => {

@@ -1,6 +1,6 @@
 // Giữ app mở được khi trường không có mạng. Có mạng thì luôn lấy bản mới nhất.
 
-const CACHE = 'ta-report-v6';
+const CACHE = 'ta-report-v7';
 const SHELL = [
   './', './app.css', './manifest.webmanifest', './icons/icon-192.png',
   './js/theme.js', './js/app.js', './js/ui.js', './js/text.js', './js/db.js', './js/settings.js', './js/photo.js', './js/export.js',
